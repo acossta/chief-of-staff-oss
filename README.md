@@ -54,7 +54,7 @@ Executive coaching for startup founders based on methodologies from world-class 
 | **Matt Mochary** | CEO coaching, meeting efficiency |
 
 ```
-/coach
+/founder-coach
 ```
 
 The coach asks powerful questions rather than giving advice, helping you find your own wisdom through guided reflection.
@@ -257,7 +257,7 @@ MCP servers provide fallback functionality. Follow prompts when first using each
 When you're stuck on a decision, facing a tough conversation, or dealing with self-doubt:
 
 ```
-/coach
+/founder-coach
 ```
 
 The coach will ask:
@@ -327,7 +327,7 @@ Instructions for Claude on how to execute this skill...
 chief-of-staff/
 ├── .claude/
 │   └── skills/
-│       ├── coach/              # Executive coaching
+│       ├── founder-coach/              # Executive coaching
 │       ├── end-of-day-update/  # Evening summary
 │       ├── prepare-new-week/   # Weekly page setup
 │       ├── process-email/      # Email triage

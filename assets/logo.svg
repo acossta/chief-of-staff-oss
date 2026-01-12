@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Background circle -->
+  <circle cx="60" cy="60" r="56" fill="#D97757"/>
+
+  <!-- Star/crown element - mathematically precise 5-pointed star -->
+  <path d="M60 30 L67 50 L89 51 L71 64 L78 84 L60 72 L42 84 L49 64 L31 51 L53 50 Z" fill="white"/>
+
+  <!-- Inner gear accent (centered) -->
+  <circle cx="60" cy="60" r="8" fill="#D97757"/>
+
+  <!-- Subtle inner accent -->
+  <circle cx="60" cy="60" r="4" fill="white"/>
+</svg>
