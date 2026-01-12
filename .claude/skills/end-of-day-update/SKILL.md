@@ -11,14 +11,13 @@ Generate an evening wrap-up by aggregating work from today across multiple sourc
 
 ### Step 1: Get Today's Date
 
-Use `mcp__googlecalendar__get_current_date_time` to get the current date. You'll need different formats for different APIs:
-- Gmail: `YYYY/MM/DD` (e.g., `2026/01/08`)
-- Slack: Standard date format
-- Calendar: RFC3339 timestamps (e.g., `2026-01-08T00:00:00Z` to `2026-01-08T23:59:59Z`)
-- GitHub (`gh` CLI): `YYYY-MM-DD` (e.g., `2026-01-08`)
-- File output: `YYYY-MM-DD` (e.g., `2026-01-08`)
-
-Also calculate tomorrow's date for the Gmail query end bound and tomorrow's calendar context.
+Use `date` command to get the current and tomorrow's dates in the needed formats:
+```bash
+date +%Y-%m-%d          # Today: 2026-01-09
+date +%Y/%m/%d          # Gmail format: 2026/01/09
+date -v+1d +%Y-%m-%d    # Tomorrow: 2026-01-10
+date -v+1d +%Y/%m/%d    # Gmail tomorrow: 2026/01/10
+```
 
 ### Step 2: Fetch Data in Parallel
 
@@ -26,15 +25,15 @@ Spawn 5 subagents using the Task tool with `run_in_background: true` to fetch da
 
 #### Notion Subagent
 ```
-Fetch completed work from TODAY AND current weekly goals status:
+Fetch completed work from TODAY AND current weekly goals status using the Notion CLI:
 
 **Completed work:**
-1. Use mcp__notion__notion-fetch to get the Weekly Goals database (ID: f72f8046847b4c23bc81a465576d7842)
-2. Look for items with status changes or completions from today
-3. Also search for any Notion pages modified today using mcp__notion__notion-search with date filter
+1. Query weekly goals: python scripts/notion.py query weekly-goals
+2. For items with status changes, get full content: python scripts/notion.py get-content <page_id>
+3. Search for pages modified today: python scripts/notion.py search "Week of"
 
 **Current weekly goals status:**
-1. From the Weekly Goals database, identify all items and their current status
+1. From the weekly-goals query results, identify all items and their current status
 2. Note which items are "Complete", "In Progress", or "Not Started"
 
 Return:
@@ -44,44 +43,58 @@ Return:
 
 #### Gmail Subagent
 ```
-Fetch emails sent TODAY:
-1. Use mcp__gmail__fetch_emails with query "from:me after:YYYY/MM/DD before:YYYY/MM/DD"
-   (Replace with today's date and tomorrow's date)
-2. Extract for each email:
+Fetch emails sent TODAY using gogcli:
+
+1. Run: gog --json gmail search 'from:me after:{TODAY} before:{TOMORROW}'
+   (Replace {TODAY} with today's date in YYYY/MM/DD format, {TOMORROW} with tomorrow's date)
+
+2. Parse the JSON output and for each thread, extract:
    - Subject line
    - Recipient(s)
-   - Brief context of what the email was about
+   - Brief context of what the email was about (from snippet)
+
+3. For important emails needing full content:
+   gog --json gmail thread get <thread_id>
 
 Return a list of emails with subject, recipients, and context.
 ```
 
 #### Slack Subagent
 ```
-Fetch Slack messages sent TODAY:
-1. Use mcp__slack__search_messages with query "from:@me" and appropriate date filter for today
-2. For each message found, extract:
-   - Channel name
-   - Brief summary of the message content
+Fetch Slack messages sent TODAY using the Slack CLI:
+
+1. Run: python scripts/slack.py search "" --from @me --after {TODAY} --before {TOMORROW} --limit 50
+   (Replace {TODAY} with today's date in YYYY-MM-DD format, {TOMORROW} with tomorrow's date)
+
+2. Parse the JSON output and for each message in the "results" array, extract:
+   - Channel name (from channel_name or channel field)
+   - Brief summary of the message content (from text field)
    - Who was involved in the conversation
+
+3. For important threads with multiple replies, get full context:
+   python scripts/slack.py get-thread <channel> <thread_ts>
 
 Return a list of key Slack communications with channel, summary, and participants.
 ```
 
 #### Calendar Subagent
 ```
-Fetch meetings from TODAY AND tomorrow:
+Fetch meetings from TODAY AND tomorrow using gogcli:
 
 **Today's meetings (for recap):**
-1. Use mcp__googlecalendar__find_event with timeMin and timeMax set to today's date range
-2. For each meeting, extract:
-   - Meeting title
-   - Attendees
-   - Duration
-   - Any notes if available
+1. Run: gog --json calendar events primary --today
+
+2. For each event in the JSON output, extract:
+   - Meeting title (from summary field)
+   - Attendees (from attendees array)
+   - Duration (calculate from start and end fields)
+   - Description if available
 
 **Tomorrow's meetings (for context):**
-1. Use mcp__googlecalendar__find_event with timeMin and timeMax set to tomorrow's date range
-2. For each meeting, extract:
+1. Run: gog --json calendar events primary --days 2
+   (Filter results to only tomorrow's events)
+
+2. For each event, extract:
    - Meeting title
    - Start time
    - Attendees
@@ -114,9 +127,23 @@ Parse the JSON output and return:
 - List of issues created with title and repository
 ```
 
-### Step 3: Aggregate Results
+### Step 3: Aggregate and Classify Results
 
-Wait for all subagents to complete using TaskOutput tool, then collect all results into a unified list of work items.
+Wait for all subagents to complete using TaskOutput tool, then classify each work item into one of four categories:
+
+| Category | Includes |
+|----------|----------|
+| **GTM** | Marketing campaigns, ad copy, sales outreach, partnerships, content creation (blog posts, videos, social media), newsletter work, PR |
+| **Product** | Engineering work, bug fixes, features, technical optimizations, testing, code reviews, GitHub activity, design reviews |
+| **Ops** | Investor relations, finance, legal, HR, admin tasks, team management, hiring, internal processes |
+| **Other** | Personal development, reading, learning, items that don't fit other categories |
+
+**Classification guidance by source:**
+- **Meetings**: Classify by topic (product sync → Product, sales call → GTM, investor meeting → Ops)
+- **Emails**: Classify by recipient/content (partner outreach → GTM, investor → Ops, engineering discussion → Product)
+- **Slack**: Classify by channel/content
+- **GitHub**: Always → Product
+- **Notion work items**: Classify by content
 
 ### Step 4: Ask Clarifying Questions
 
@@ -138,32 +165,24 @@ Keep questions concise and batch related questions together when possible.
 
 ### Step 5: Generate Markdown Summary
 
-Create a markdown summary organized by categories:
+Create a markdown summary organized by business categories. Group ALL work items (from meetings, emails, Slack, GitHub, Notion) into the appropriate category:
 
 ```markdown
 # End of Day Update - {YYYY-MM-DD}
 
-## Key Accomplishments
-- [Main things completed today]
+## Today's Updates
 
-## Meetings
-- [Meeting 1]: [Brief outcome/notes]
-- [Meeting 2]: [Brief outcome/notes]
+### GTM
+- [Marketing, ads, partnerships, content, sales items]
 
-## Communications
-- Emails: [Summary of important emails sent]
-- Slack: [Key conversations/decisions]
+### Product
+- [Engineering, features, bugs, GitHub activity, technical work]
 
-## GitHub Activity
-- **Commits**: [Summary of commits across repositories]
-  - [repo-name]: [Key changes from commit messages]
-- **Pull Requests**:
-  - [Merged/Opened] [PR Title] in [repo-name]
-- **Issues**:
-  - [Opened] [Issue Title] in [repo-name]
+### Ops
+- [Investor relations, finance, legal, HR, admin items]
 
-## Other Work Items
-- [Any other relevant work from Notion or elsewhere]
+### Other
+- [Items that don't fit above categories]
 
 ## Blockers & Challenges
 - [Issues faced today]
@@ -173,7 +192,7 @@ Create a markdown summary organized by categories:
 - [Learnings, thoughts, notes to self]
 - [Things to remember]
 
-## Tomorrow's Context
+## Tomorrow's Focus
 
 ### Scheduled Meetings
 - [Time] [Meeting title] with [Attendees]

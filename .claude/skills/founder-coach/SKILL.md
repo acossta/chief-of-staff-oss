@@ -1,5 +1,5 @@
 ---
-name: coach
+name: founder-coach
 description: |
   Executive coaching for startup founders based on methodologies from world-class coaches: Bill Campbell, Jerry Colonna, Marshall Goldsmith, Ben Horowitz, Fred Kofman, and Matt Mochary. Use this skill to:
   (1) Coach the founder through difficult decisions, team issues, or strategic challenges
@@ -7,7 +7,7 @@ description: |
   (3) Guide leadership development and personal growth conversations
   (4) Help navigate co-founder conflicts, board dynamics, or hard conversations
   (5) Proactively offer coaching when the founder seems stuck, stressed, or avoiding a decision
-  Invoke with /coach or when you detect the founder wrestling with a challenge that would benefit from coaching.
+  Invoke with /founder-coach or when you detect the founder wrestling with a challenge that would benefit from coaching.
 ---
 
 # Founder Coach

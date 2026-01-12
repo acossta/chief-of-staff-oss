@@ -12,32 +12,50 @@ Process incoming emails by analyzing them and categorizing into:
 
 ## Execution Steps
 
-### Step 1: Get Date Range
+### Step 1: Calculate Lookback Date (Weekend-Aware)
 
-Use `mcp__googlecalendar__get_current_date_time` to get the current date. Calculate the date range for emails to process:
-- Default: Last 24 hours (or since last processing)
-- Gmail format: `YYYY/MM/DD` (e.g., `2026/01/08`)
+Determine the lookback date based on the current day of week:
+
+```bash
+# Get day of week (1=Monday, 7=Sunday)
+DAY_OF_WEEK=$(date +%u)
+
+if [ "$DAY_OF_WEEK" -eq 1 ]; then
+  # Monday: look back to Friday (3 days ago)
+  LOOKBACK_DATE_GMAIL=$(date -v-3d +%Y/%m/%d)
+  PERIOD_DESC="Friday through Sunday"
+else
+  # Other days: just yesterday
+  LOOKBACK_DATE_GMAIL=$(date -v-1d +%Y/%m/%d)
+  PERIOD_DESC="yesterday"
+fi
+
+TODAY_GMAIL=$(date +%Y/%m/%d)
+```
+
+**Result:**
+- On Monday: processes emails from Friday, Saturday, and Sunday
+- Other days: processes emails from yesterday only
 
 ### Step 2: Fetch Received Emails
 
-Use `mcp__gmail__fetch_emails` to fetch emails received:
+Use gogcli to fetch emails received since the lookback date:
 
-```
-Query: "to:me after:YYYY/MM/DD" (excluding sent emails)
-Parameters:
-- max_results: 50
-- include_payload: true
-- verbose: true
+```bash
+gog --json gmail search 'to:me after:{LOOKBACK_DATE_GMAIL}'
 ```
 
-For each email, extract:
-- Message ID
+For each thread in the JSON output, extract:
+- Thread ID
 - Subject line
-- Sender (name and email)
+- Sender
 - Received timestamp
-- Body preview/content
-- Thread ID (for context)
-- Labels (to filter out already processed)
+- Body preview (snippet)
+
+For emails needing full content:
+```bash
+gog --json gmail thread get <thread_id>
+```
 
 ### Step 3: Categorize Emails
 
@@ -84,18 +102,19 @@ Use `AskUserQuestion` tool to:
 
 ### Step 5: Create Todos for Action Items
 
-For each "Action Required" email, create a todo in Notion:
+For each "Action Required" email, create a todo in Notion using the Notion CLI:
 
-Use `mcp__notion__notion-create-pages` with the Weekly Goals database (ID: f72f8046847b4c23bc81a465576d7842) or a dedicated Tasks database.
-
-Todo format:
+```bash
+python scripts/notion.py create-page weekly-goals \
+  --title "[Email subject or extracted action]" \
+  --properties '{"Status": {"status": {"name": "Not Started"}}}'
 ```
-Title: [Email subject or extracted action]
-Properties:
-  - Status: Not Started
-  - Source: Email from [sender]
-  - Due Date: [if mentioned in email]
-  - Context: [Brief summary of what's needed]
+
+Or add content to the page:
+```bash
+python scripts/notion.py create-page weekly-goals \
+  --title "Follow up: [subject]" \
+  --children '[{"type": "paragraph", "paragraph": {"rich_text": [{"text": {"content": "From: [sender]\nAction: [what needs to be done]"}}]}}]'
 ```
 
 Include in the page content:
@@ -110,6 +129,7 @@ Create a markdown summary:
 
 ```markdown
 # Email Processing Summary - {YYYY-MM-DD HH:MM}
+*Processing emails from: {PERIOD_DESC}*
 
 ## Quick Response Needed ({count})
 *These emails can be handled with a brief reply*
@@ -149,7 +169,10 @@ After displaying the summary, offer to help draft quick responses:
 2. Draft responses one at a time
 3. Skip - I'll handle them myself"
 
-If user chooses option 1 or 2, use `mcp__gmail__create_email_draft` to create drafts for each quick response email.
+If user chooses option 1 or 2, use gogcli to create drafts:
+```bash
+gog gmail drafts create --to "recipient@example.com" --subject "Re: [subject]" --body "[draft response]"
+```
 
 ### Step 8: Save Processing Log (Optional)
 

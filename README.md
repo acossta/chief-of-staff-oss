@@ -28,9 +28,13 @@
 ## ✨ Features
 
 - **Executive Coaching** — Get founder coaching based on methodologies from world-class coaches
-- **Automated Standups** — Generate daily updates by aggregating work across all your tools
+- **Daily Standups & EOD Updates** — Generate morning and evening summaries aggregating work across all your tools
+- **Weekly Recaps** — Elon-style week-in-review with wins, concerns, and metrics tracking in DuckDB
+- **Email Triage** — Process inbox into action items and quick responses
+- **Focus Sessions** — Start focused work blocks with calendar time blocking
+- **Week Planning** — Set up new weekly goals pages with carryover from previous week
+- **Deep Integrations** — Connect to Notion, Gmail, Calendar, Slack, GitHub, and more
 - **Custom Skills** — Build your own Claude Code skills with the skill creator
-- **Deep Integrations** — Connect to Notion, Gmail, Calendar, Slack, and more via MCP
 
 ---
 
@@ -90,22 +94,90 @@ Meta-skill for creating new Claude Code skills. Guides you through:
 
 ---
 
+### 🌙 End of Day Update
+
+Generate evening summaries of today's work across all sources:
+
+```
+/end-of-day-update
+```
+
+Includes reflection prompts, blockers, and tomorrow's priorities.
+
+---
+
+### 📊 Weekly Recap
+
+Generate a week-in-review summary in Elon's direct style:
+
+```
+/weekly-recap
+```
+
+Aggregates all daily updates, asks for wins and concerns, saves to Notion weekly goals page, and tracks metrics in DuckDB.
+
+---
+
+### 📅 Prepare New Week
+
+Set up a new weekly goals page:
+
+```
+/prepare-new-week
+```
+
+Creates next week's Notion page, carries over incomplete items from current week.
+
+---
+
+### 📧 Process Email
+
+Triage your inbox efficiently:
+
+```
+/process-email
+```
+
+Categorizes emails into action items (creates todos) and quick responses.
+
+---
+
+### 🎯 Work On
+
+Start a focused work session:
+
+```
+/work-on
+```
+
+Select a todo, optionally block calendar time, and mark it in progress.
+
+---
+
 ## 🔗 Integrations
 
-Chief of Staff connects to your tools via [MCP](https://modelcontextprotocol.io) (Model Context Protocol):
+Chief of Staff uses **direct Python CLI scripts** for core integrations (faster, no MCP server dependencies):
 
-| Integration | Capabilities |
-|-------------|-------------|
-| <img src="https://www.notion.so/images/favicon.ico" width="16" height="16"> **Notion** | Read/write pages, databases, search workspace |
-| <img src="https://ssl.gstatic.com/ui/v1/icons/mail/rfr/gmail.ico" width="16" height="16"> **Gmail** | Read emails, send messages, manage labels |
-| <img src="https://ssl.gstatic.com/docs/doclist/images/drive_2022q3_32dp.png" width="16" height="16"> **Google Drive** | Read/write files, search, manage sharing |
-| <img src="https://calendar.google.com/googlecalendar/images/favicons_2020q4/calendar_31.ico" width="16" height="16"> **Google Calendar** | View events, create meetings, check availability |
-| <img src="https://a.slack-edge.com/80588/marketing/img/meta/favicon-32.png" width="16" height="16"> **Slack** | Read/send messages, search, manage channels |
-| <img src="https://www.redditstatic.com/desktop2x/img/favicon/favicon-32x32.png" width="16" height="16"> **Reddit** | Fetch posts and comments |
+| Integration | CLI Script | Capabilities |
+|-------------|------------|--------------|
+| <img src="https://www.notion.so/images/favicon.ico" width="16" height="16"> **Notion** | `notion.py` | Read/write pages, databases, search workspace |
+| <img src="https://ssl.gstatic.com/ui/v1/icons/mail/rfr/gmail.ico" width="16" height="16"> **Gmail** | `gmail.py` | Read emails, send messages, create drafts, manage labels |
+| <img src="https://calendar.google.com/googlecalendar/images/favicons_2020q4/calendar_31.ico" width="16" height="16"> **Google Calendar** | `gcal.py` | View events, create meetings, check availability |
+| <img src="https://ssl.gstatic.com/docs/doclist/images/drive_2022q3_32dp.png" width="16" height="16"> **Google Docs** | `gdocs.py` | Read/write documents, list recent files |
+| <img src="https://a.slack-edge.com/80588/marketing/img/meta/favicon-32.png" width="16" height="16"> **Slack** | `slack.py` | Read/send messages, search channels |
+| <img src="https://github.githubassets.com/favicons/favicon.svg" width="16" height="16"> **GitHub** | `gh` CLI | Commits, PRs, issues (via `gh search`) |
+
+MCP servers are available as fallback for additional features.
 
 ---
 
 ## 🚀 Quick Start
+
+### Prerequisites
+
+- [Claude Code](https://claude.ai/code) installed
+- Python 3.10+
+- [GitHub CLI](https://cli.github.com/) (`gh`) for GitHub integration
 
 ### 1. Clone the repository
 
@@ -114,13 +186,59 @@ git clone https://github.com/acossta/chief-of-staff-oss.git
 cd chief-of-staff-oss
 ```
 
-### 2. Copy skills to your Claude Code config
+### 2. Install dependencies
+
+```bash
+# Python packages
+pip install requests duckdb
+
+# Web scraping tool (optional)
+pipx install scrape-cli
+
+# GitHub CLI (if not installed)
+brew install gh  # macOS
+gh auth login
+```
+
+### 3. Set up environment
+
+```bash
+# Copy example files
+cp .env.local.example .env.local
+cp scripts/notion-collections.example.json scripts/notion-collections.json
+```
+
+Edit `.env.local` with your API keys:
+
+| Key | Required | Description |
+|-----|----------|-------------|
+| `NOTION_API_KEY` | Yes | [Create integration](https://www.notion.so/my-integrations) |
+| `GMAIL_CLIENT_ID` | Yes | [Google Cloud Console](https://console.cloud.google.com/apis/credentials) |
+| `GMAIL_CLIENT_SECRET` | Yes | Same as above |
+| `SLACK_USER_TOKEN` | Optional | See CLAUDE.md for setup |
+
+Edit `scripts/notion-collections.json` with your database IDs.
+
+### 4. Authenticate Google services
+
+```bash
+python scripts/gmail.py auth
+# Follow the prompts, then add GMAIL_REFRESH_TOKEN to .env.local
+```
+
+### 5. Initialize metrics database
+
+```bash
+python scripts/chief-of-staff-metrics.py init
+```
+
+### 6. Copy skills to Claude Code
 
 ```bash
 cp -r .claude/skills ~/.claude/
 ```
 
-### 3. Configure MCP servers
+### 7. Configure MCP servers (optional)
 
 Copy `.mcp.json` to your project or merge with existing config:
 
@@ -128,9 +246,7 @@ Copy `.mcp.json` to your project or merge with existing config:
 cp .mcp.json ~/your-project/
 ```
 
-### 4. Authenticate MCP servers
-
-Each MCP server requires authentication. Follow the prompts when you first use each integration.
+MCP servers provide fallback functionality. Follow prompts when first using each integration.
 
 ---
 
@@ -211,10 +327,23 @@ Instructions for Claude on how to execute this skill...
 chief-of-staff/
 ├── .claude/
 │   └── skills/
-│       ├── founder-coach/     # Executive coaching skill
-│       ├── skill-creator/     # Skill creation guide
-│       └── standup-update/    # Daily standup generator
-├── .mcp.json                  # MCP server configurations
+│       ├── coach/              # Executive coaching
+│       ├── end-of-day-update/  # Evening summary
+│       ├── prepare-new-week/   # Weekly page setup
+│       ├── process-email/      # Email triage
+│       ├── skill-creator/      # Skill creation guide
+│       ├── standup-update/     # Morning standup
+│       ├── weekly-recap/       # Weekly summary
+│       └── work-on/            # Focus sessions
+├── scripts/
+│   ├── chief-of-staff-metrics.py  # Weekly metrics CLI (DuckDB)
+│   ├── notion.py                  # Notion CLI
+│   ├── slack.py                   # Slack CLI
+│   └── notion-collections.json    # Database IDs (create from example)
+├── data/
+│   └── chief-of-staff-metrics.db  # Weekly metrics database
+├── .mcp.json                   # MCP server configurations
+├── .env.local                  # API keys (create from example)
 └── README.md
 ```
 

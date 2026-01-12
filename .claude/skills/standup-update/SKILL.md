@@ -5,18 +5,37 @@ description: Generate a daily standup update by aggregating work from Notion, Gm
 
 # Standup Update Skill
 
-Generate a morning standup update by aggregating work from the previous day across multiple sources.
+Generate a morning standup update by aggregating work from the previous business day(s) across multiple sources. On Mondays, this includes Friday through Sunday.
 
 ## Execution Steps
 
-### Step 1: Get Yesterday's Date
+### Step 1: Calculate Lookback Date (Weekend-Aware)
 
-Use `mcp__googlecalendar__get_current_date_time` to get the current date, then calculate yesterday's date. You'll need different formats for different APIs:
-- Gmail: `YYYY/MM/DD` (e.g., `2026/01/08`)
-- Slack: Standard date format
-- Calendar: RFC3339 timestamps (e.g., `2026-01-08T00:00:00Z` to `2026-01-08T23:59:59Z`)
-- GitHub (`gh` CLI): `YYYY-MM-DD` (e.g., `2026-01-08`)
-- File output: `YYYY-MM-DD` (e.g., `2026-01-08`)
+Determine the lookback date based on the current day of week:
+
+```bash
+# Get day of week (1=Monday, 7=Sunday)
+DAY_OF_WEEK=$(date +%u)
+
+if [ "$DAY_OF_WEEK" -eq 1 ]; then
+  # Monday: look back to Friday (3 days ago)
+  LOOKBACK_DATE=$(date -v-3d +%Y-%m-%d)
+  LOOKBACK_DATE_GMAIL=$(date -v-3d +%Y/%m/%d)
+  PERIOD_DESC="Friday through Sunday"
+else
+  # Other days: just yesterday
+  LOOKBACK_DATE=$(date -v-1d +%Y-%m-%d)
+  LOOKBACK_DATE_GMAIL=$(date -v-1d +%Y/%m/%d)
+  PERIOD_DESC="yesterday"
+fi
+
+TODAY=$(date +%Y-%m-%d)
+TODAY_GMAIL=$(date +%Y/%m/%d)
+```
+
+**Result:**
+- On Monday: `LOOKBACK_DATE` = Friday, covers Fri/Sat/Sun
+- Other days: `LOOKBACK_DATE` = yesterday
 
 ### Step 2: Fetch Data in Parallel
 
@@ -24,15 +43,15 @@ Spawn 5 subagents using the Task tool with `run_in_background: true` to fetch da
 
 #### Notion Subagent
 ```
-Fetch completed work from yesterday AND incomplete weekly goals:
+Fetch completed work since {LOOKBACK_DATE} AND incomplete weekly goals using the Notion CLI:
 
 **Completed work:**
-1. Use mcp__notion__notion-fetch to get the Weekly Goals database (ID: f72f8046847b4c23bc81a465576d7842)
-2. Look for items with status changes or completions from yesterday
-3. Also search for any Notion pages modified yesterday using mcp__notion__notion-search with date filter
+1. Query weekly goals: python scripts/notion.py query weekly-goals
+2. For items with status changes, get full content: python scripts/notion.py get-content <page_id>
+3. Search for pages modified since lookback date: python scripts/notion.py search "Week of"
 
 **Incomplete weekly goals (for priorities):**
-1. From the Weekly Goals database, identify items with status "In Progress" or "Not Started"
+1. From the weekly-goals query results, identify items with status "In Progress" or "Not Started"
 2. These represent ongoing priorities that should be worked on today
 
 Return:
@@ -42,69 +61,83 @@ Return:
 
 #### Gmail Subagent
 ```
-Fetch emails sent yesterday:
-1. Use mcp__gmail__fetch_emails with query "from:me after:YYYY/MM/DD before:YYYY/MM/DD"
-   (Replace dates with yesterday and today)
-2. Extract for each email:
+Fetch emails sent since {LOOKBACK_DATE} using gogcli:
+
+1. Run: gog --json gmail search 'from:me after:{LOOKBACK_DATE_GMAIL} before:{TODAY_GMAIL}'
+   (Use the calculated LOOKBACK_DATE_GMAIL and TODAY_GMAIL values)
+
+2. Parse the JSON output and for each thread, extract:
    - Subject line
    - Recipient(s)
-   - Brief context of what the email was about
+   - Brief context of what the email was about (from snippet)
+
+3. For important emails needing full content:
+   gog --json gmail thread get <thread_id>
 
 Return a list of emails with subject, recipients, and context.
 ```
 
 #### Slack Subagent
 ```
-Fetch Slack messages sent yesterday:
-1. Use mcp__slack__search_messages with query "from:@me" and appropriate date filter
-2. For each message found, extract:
-   - Channel name
-   - Brief summary of the message content
+Fetch Slack messages sent since {LOOKBACK_DATE} using the Slack CLI:
+
+1. Run: python scripts/slack.py search "" --from @me --after {LOOKBACK_DATE} --before {TODAY} --limit 50
+   (Use the calculated LOOKBACK_DATE and TODAY values in YYYY-MM-DD format)
+
+2. Parse the JSON output and for each message in the "results" array, extract:
+   - Channel name (from channel_name or channel field)
+   - Brief summary of the message content (from text field)
    - Who was involved in the conversation
+
+3. For important threads with multiple replies, get full context:
+   python scripts/slack.py get-thread <channel> <thread_ts>
 
 Return a list of key Slack communications with channel, summary, and participants.
 ```
 
 #### Calendar Subagent
 ```
-Fetch meetings from yesterday AND today:
+Fetch meetings since {LOOKBACK_DATE} AND today using gogcli:
 
-**Yesterday's meetings:**
-1. Use mcp__googlecalendar__find_event with timeMin and timeMax set to yesterday's date range
-2. For each meeting, extract:
-   - Meeting title
-   - Attendees
-   - Duration
-   - Any notes if available
+**Past meetings (since lookback date):**
+1. Run: gog --json calendar events primary --from {LOOKBACK_DATE}T00:00:00Z --to {TODAY}T00:00:00Z
+   (Use the calculated LOOKBACK_DATE and TODAY values)
+
+2. For each event in the JSON output, extract:
+   - Meeting title (from summary field)
+   - Attendees (from attendees array)
+   - Duration (calculate from start and end fields)
+   - Description if available
 
 **Today's meetings (for priorities):**
-1. Use mcp__googlecalendar__find_event with timeMin and timeMax set to today's date range
-2. For each meeting, extract:
+1. Run: gog --json calendar events primary --today
+
+2. For each event, extract:
    - Meeting title
    - Start time
    - Attendees
 
 Return:
-- A list of yesterday's meetings with title, attendees, and duration
+- A list of past meetings (since lookback date) with title, attendees, and duration
 - A list of today's scheduled meetings with title, time, and attendees
 ```
 
 #### GitHub Subagent
 ```
-Fetch GitHub activity from yesterday in the BrainGridAI organization:
+Fetch GitHub activity since {LOOKBACK_DATE} in the BrainGridAI organization:
 
 **Using gh CLI via Bash tool:**
 1. Fetch commits:
-   `gh search commits --author=@me --committer-date=">=${YESTERDAY}" --owner=BrainGridAI --limit=50 --json repository,sha,commit`
+   `gh search commits --author=@me --committer-date=">={LOOKBACK_DATE}" --owner=BrainGridAI --limit=50 --json repository,sha,commit`
 
 2. Fetch PRs created:
-   `gh search prs --author=@me --created=">=${YESTERDAY}" --owner=BrainGridAI --limit=20 --json repository,title,state,url,createdAt`
+   `gh search prs --author=@me --created=">={LOOKBACK_DATE}" --owner=BrainGridAI --limit=20 --json repository,title,state,url,createdAt`
 
 3. Fetch PRs merged:
-   `gh search prs --author=@me --merged=">=${YESTERDAY}" --owner=BrainGridAI --limit=20 --json repository,title,url`
+   `gh search prs --author=@me --merged=">={LOOKBACK_DATE}" --owner=BrainGridAI --limit=20 --json repository,title,url`
 
 4. Fetch issues created:
-   `gh search issues --author=@me --created=">=${YESTERDAY}" --owner=BrainGridAI --limit=20 --json repository,title,state,url`
+   `gh search issues --author=@me --created=">={LOOKBACK_DATE}" --owner=BrainGridAI --limit=20 --json repository,title,state,url`
 
 Parse the JSON output and return:
 - List of commits grouped by repository with commit messages
@@ -140,9 +173,10 @@ Create a markdown summary organized by categories:
 
 ```markdown
 # Standup Update - {YYYY-MM-DD}
+*Covering: {PERIOD_DESC}*
 
 ## Key Accomplishments
-- [Main things completed yesterday]
+- [Main things completed since {LOOKBACK_DATE}]
 
 ## Meetings
 - [Meeting 1]: [Brief outcome/notes]

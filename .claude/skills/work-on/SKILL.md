@@ -46,9 +46,10 @@ Database ID: f72f8046847b4c23bc81a465576d7842
 ```
 
 **Process:**
-1. Fetch the database to find the current week's page (e.g., "Week of Jan 6, 2026")
-2. Fetch that page's content using `mcp__notion__notion-fetch`
-3. Parse the markdown content to extract checkbox items
+1. Query the database: `python scripts/notion.py query weekly-goals`
+2. Find the current week's page (e.g., "Week of Jan 6, 2026")
+3. Fetch that page's content: `python scripts/notion.py get-content <page_id>`
+4. Parse the JSON output to extract checkbox items (blocks with type "to_do")
 
 **Checkbox format in Notion:**
 ```markdown
@@ -84,12 +85,10 @@ If no duration was specified:
 
 ### Step 5: Get Current Time and Check Calendar
 
-1. Get current date/time using `mcp__googlecalendar__get_current_date_time`
+1. Get current date/time: `date +%Y-%m-%dT%H:%M:%S`
 2. Calculate end time based on selected duration
-3. Use `mcp__googlecalendar__find_free_slots` to check availability:
-   - `time_min`: current time (RFC3339 format)
-   - `time_max`: current time + 4 hours
-   - `items`: ["primary"]
+3. Check calendar for conflicts: `gog --json calendar events primary --today`
+4. Parse the events to find any that overlap with the requested time slot
 
 If there's a conflict within the requested duration:
 - Inform the user about the conflict
@@ -98,36 +97,33 @@ If there's a conflict within the requested duration:
 
 ### Step 6: Create Calendar Block
 
-Use `mcp__googlecalendar__create_event` with:
-- `calendar_id`: "primary"
-- `summary`: "Working on: [task name]"
-- `start_datetime`: current time in naive format (YYYY-MM-DDTHH:MM:SS)
-- `event_duration_hour`: hours portion of duration
-- `event_duration_minutes`: remaining minutes (0-59)
-- `timezone`: user's timezone (from current time response)
-- `description`: "Focus time for: [task name]"
+Use gogcli to create the focus time block:
+```bash
+gog calendar create primary \
+  --summary "Working on: [task name]" \
+  --from "YYYY-MM-DDTHH:MM:SS" \
+  --to "YYYY-MM-DDTHH:MM:SS" \
+  --description "Focus time for: [task name]"
+```
+
+Example:
+```bash
+gog calendar create primary --summary "Working on: Investor Update" --from "2026-01-09T14:00:00" --to "2026-01-09T15:00:00"
+```
 
 ### Step 7: Mark Task as In Progress in Notion
 
-Use `mcp__notion__notion-update-page` with `replace_content_range` to add the 🔄 indicator:
+Update the task in Notion to add the 🔄 indicator using the Notion CLI:
 
-**Before:**
-```markdown
-- [ ] Task name
+```bash
+python scripts/notion.py update-content <page_id> --append '[{"type": "paragraph", "paragraph": {"rich_text": [{"text": {"content": "🔄 In Progress"}}]}}]'
 ```
 
-**After:**
-```markdown
-- [ ] 🔄 Task name
-```
+Or if the page uses to_do blocks, update the task text to include 🔄:
+- Find the block ID of the task from `get-content` output
+- Update the block to add the in-progress indicator
 
-Use:
-- `page_id`: the weekly page's ID
-- `command`: "replace_content_range"
-- `selection_with_ellipsis`: "- [ ] Task name" (the original checkbox line)
-- `new_str`: "- [ ] 🔄 Task name" (with the in-progress indicator)
-
-**Important:** Match the exact text including indentation. If the task already has 🔄, skip this step.
+**Important:** If the task already has 🔄, skip this step.
 
 ### Step 8: Confirm to User
 
