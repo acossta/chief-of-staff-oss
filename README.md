@@ -59,6 +59,27 @@ Use for salary negotiations, contract deals, conflict resolution, or any difficu
 
 ---
 
+### Paul Graham
+
+Startup and life advice channeling Paul Graham's essays, YC experience, and Twitter wisdom.
+
+| Topic | Key Frameworks |
+|-------|----------------|
+| **Core Principles** | 13 Sentences, Do Things That Don't Scale |
+| **Getting Ideas** | Live in the future, Schlep blindness, Well model |
+| **Growth & Survival** | Default Alive/Dead, Ramen Profitable |
+| **Leadership** | Founder Mode vs Manager Mode |
+| **Fundraising** | Investor psychology, Get the first yes |
+| **Common Mistakes** | 18 Mistakes That Kill Startups |
+
+```
+/paul-graham
+```
+
+Direct, contrarian advice with concrete examples from Airbnb, Stripe, and YC portfolio companies.
+
+---
+
 ## Quick Start
 
 ### 1. Clone and install skills
@@ -72,13 +93,9 @@ cp -r .claude/skills ~/.claude/
 ### 2. Use in Claude Code
 
 ```
-/founder-coach
-```
-
-or
-
-```
-/negotiation
+/founder-coach    # Executive coaching
+/negotiation      # Negotiation coaching
+/paul-graham      # Startup advice
 ```
 
 ---
@@ -90,7 +107,8 @@ chief-of-staff/
 ├── .claude/
 │   └── skills/
 │       ├── founder-coach/     # Executive coaching
-│       └── negotiation/       # Negotiation coaching
+│       ├── negotiation/       # Negotiation coaching
+│       └── paul-graham/       # Startup advice
 ├── assets/
 │   └── logo.svg
 └── README.md
