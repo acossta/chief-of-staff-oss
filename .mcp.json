@@ -2,8 +2,16 @@
   "mcpServers": {
     "reddit": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/adhikasp/mcp-reddit.git", "mcp-reddit"],
+      "args": [
+        "--from",
+        "git+https://github.com/adhikasp/mcp-reddit.git",
+        "mcp-reddit"
+      ],
       "env": {}
+    },
+    "supabase": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp?project_ref=erydqjosimfhfmwatnvn&read_only=true"
     }
   }
 }
