@@ -68,6 +68,94 @@ Ask: **"What strategic challenge are you facing?"**
 | Strategic planning | Playing to Win | `playing-to-win`, `strategic-analysis` |
 | Product strategy | JTBD + Founders | `christensen-disruption`, `founder-playbooks` |
 | Scaling decisions | Founders + 7 Powers | `founder-playbooks`, `helmer-7-powers` |
+| Proposal/outreach | JTBD + 7 Powers + Playing to Win | `christensen-disruption`, `helmer-7-powers`, `playing-to-win` |
+
+## Proposal & Outreach Workflow
+
+Use strategic frameworks to craft positioning for proposals, cold outreach, and client-facing materials.
+
+### Step 1: Map the Prospect's JTBD
+
+Before writing anything, identify what progress the prospect is trying to make:
+
+| Dimension | Question | Example |
+|-----------|----------|---------|
+| **Functional** | What outcome are they trying to achieve? | "Ship faster with fewer bugs" |
+| **Emotional** | What anxiety or frustration are they trying to resolve? | "Fear of falling behind competitors on AI adoption" |
+| **Social** | How do they want to be seen by peers/leadership? | "The team that modernized engineering" |
+
+The email should speak to all three dimensions, but lead with the functional job.
+
+### Step 2: Identify Their Switching Costs & Status Quo
+
+The prospect's biggest competitor isn't another vendor — it's doing nothing. Map:
+
+- **What are they doing today?** (fragmented tools, no strategy, etc.)
+- **What's the cost of inaction?** (compounding waste, falling behind, no leverage)
+- **What makes switching hard?** (team habits, sunk costs in current tools, change fatigue)
+
+The email must make the cost of inaction feel higher than the cost of engagement.
+
+### Step 3: Position Your Power (7 Powers)
+
+Identify which of your strategic powers are most relevant to THIS prospect:
+
+| Power | How to Position |
+|-------|----------------|
+| **Counter-positioning** | "Incumbents/consultancies can't do this because..." |
+| **Process Power** | "We've refined this through our own operations..." |
+| **Cornered Resource** | "Our team uniquely brings..." |
+| **Switching Costs** | "Once integrated, the value compounds because..." |
+
+Don't list all powers — pick the 1-2 that create the sharpest contrast with alternatives.
+
+### Step 4: Apply the Playing to Win Lens
+
+Frame the email around clear choices:
+
+- **Where we play**: Be specific about who you serve and who you don't
+- **How we win**: One crisp sentence on your differentiation
+- **What we say no to**: Implicitly show focus by what you DON'T claim to do
+
+### Step 5: Draft with Founder Discipline
+
+Apply founder principles to the writing itself:
+
+- **Jobs — Say no**: Cut everything that doesn't earn its place. Every sentence must do work.
+- **Bezos — Customer obsession**: The email is about THEIR problem, not your capabilities. Lead with their pain.
+- **Rauch — Simplification**: If the email needs a second read to understand, it's too complex.
+
+### Email Structure (Strategic)
+
+```
+Subject: [Their problem framed as opportunity] — [your company]
+
+[1 sentence: Their specific pain point — make them nod]
+
+[1-2 sentences: Cost of inaction — what they lose by not solving this]
+
+[1-2 sentences: How you solve it — focus on outcome, not process]
+
+[1 sentence: Why you specifically — sharpest differentiator only]
+
+[Proposal attached. Clear CTA with calendar link.]
+
+[Name]
+```
+
+**Principles:**
+- Under 150 words — respect their time
+- No "we help companies..." generic positioning
+- No feature lists — the proposal handles that
+- The email's only job is to get the meeting
+
+### Anti-Patterns to Avoid
+
+- **Capability dumping**: Listing everything you can do instead of the one thing that matters to them
+- **Generic pain**: "Teams struggle with..." — be specific to their industry/situation
+- **Premature proof**: Save case studies and metrics for the call
+- **Passive voice**: "Value is delivered through..." — own it, be direct
+- **Hedge words**: "We might be able to help..." — conviction sells
 
 ## Coaching Workflow
 
